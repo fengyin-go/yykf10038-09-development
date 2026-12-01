@@ -7,13 +7,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.seed import SEED_ROWS
+from app.seed import SEED_ROWS, WORKFLOW_LEDGERS
 
 
 class Store:
     def __init__(self) -> None:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
+        }
+        # 跨模块流转台账（回执、结案联等）不属于业务模块，不进 module_names/overview 计数。
+        self._ledgers: dict[str, list[dict[str, Any]]] = {
+            name: [dict(row) for row in rows] for name, rows in WORKFLOW_LEDGERS.items()
         }
 
     def module_names(self) -> list[str]:
@@ -22,11 +26,41 @@ class Store:
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
 
+    def ledger_rows(self, ledger: str) -> list[dict[str, Any]]:
+        """读取跨模块流转台账（回执、结案联）。台账不参与业务模块计数。"""
+        return self._ledgers.setdefault(ledger, [])
+
+    def next_id(self, rows: list[dict[str, Any]]) -> int:
+        """按现有最大 id 生成下一个主键，业务表与台账共用同一规则。"""
+        return max((int(row.get("id", 0)) for row in rows), default=0) + 1
+
     def find(self, module: str, entry_id: int) -> dict[str, Any] | None:
         for row in self.rows(module):
             if int(row.get("id", 0)) == entry_id:
                 return row
         return None
+
+    def find_ledger(self, ledger: str, entry_id: int) -> dict[str, Any] | None:
+        """在指定台账中按 id 查找一条流转记录。"""
+        for row in self.ledger_rows(ledger):
+            if int(row.get("id", 0)) == entry_id:
+                return row
+        return None
+
+    def find_in_ledger(self, ledger: str, field: str, value: Any) -> list[dict[str, Any]]:
+        """在指定台账中按字段值查找流转记录。"""
+        return [row for row in self.ledger_rows(ledger) if row.get(field) == value]
+
+    def remove_ledger_where(self, ledger: str, **matches: Any) -> int:
+        """删除台账中所有字段匹配的流转记录，返回删除条数（主要供测试清理）。"""
+        rows = self.ledger_rows(ledger)
+        kept = [
+            row for row in rows
+            if any(row.get(key) != value for key, value in matches.items())
+        ]
+        removed = len(rows) - len(kept)
+        rows[:] = kept
+        return removed
 
     def find_by_field(self, module: str, field: str, value: Any) -> list[dict[str, Any]]:
         """按指定字段值查找模块内的记录列表。"""

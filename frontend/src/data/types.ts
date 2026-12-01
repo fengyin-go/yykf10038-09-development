@@ -5,7 +5,14 @@ export type EntryRow = {
   status: string
   pending: boolean
   abnormal: boolean
-  [field: string]: string | number | boolean
+  [field: string]: string | number | boolean | null | Record<string, unknown>
+}
+
+export type ActionFormField = {
+  name: string
+  label: string
+  required?: boolean
+  placeholder?: string
 }
 
 export type ModuleMeta = {
@@ -18,6 +25,8 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   metrics: string[]
+  // 需要补填流转依据的动作（如回执号、解除回执 id），未配置的动作点击即执行。
+  actionForms?: Record<string, ActionFormField[]>
 }
 
 export type PageResult = {

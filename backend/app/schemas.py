@@ -29,3 +29,15 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+class WorkflowPayload(BaseModel):
+    """火险结案工作流专用入参：回执号、关联事件/回执等流转依据。"""
+    fire_id: int | None = None
+    incident_id: int | None = None
+    release_id: int | None = None
+    origin_release_id: int | None = None
+    receipt_no: str | None = None
+    operator: str | None = None
+    values: dict[str, Any] = Field(default_factory=dict)

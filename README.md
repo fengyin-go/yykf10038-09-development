@@ -77,3 +77,28 @@ npm run dev
 - 每个业务模块的领域逻辑位于 `backend/app/services/`。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 防火火险结案工作流（防火监测 × 突发事件）
+
+突发事件缺少现场处置依据时，防火监测与突发事件通过火险结案工作流衔接，
+领域逻辑在 `backend/app/services/fire_workflow.py`，固定前缀路由在
+`backend/app/routers/fire_workflow.py`（`/api/fire-workflow/*`）。回执与结案联
+存放在 store 的独立台账里（`fire_receipts`、`fire_closure_tickets`），不计入
+20 个业务模块的计数。
+
+流转与不变量：
+
+- 北坡复查班组提交「解除风险回执」后，防火记录转「已解除」；处置人员核对实际
+  回执后通过「结案办理」签发**火险结案联**，结案联深拷贝绑定该回执快照。
+- 处置班组的「复燃上报」按回执号幂等受理：断线后用同号重试只留一笔活动处置，
+  自动新建或复用一笔「处置中」突发事件承载复燃，并回指原解除回执保留来历。
+- 已签发的结案联与原处置记录不可被后续复燃改写；重复签发同一回执会被拒绝。
+- 已受理复燃存在时，防火监测回到「待巡查」，交班视图
+  （`GET /api/fire-workflow/handoff`）保证 `site_cleared=false`，不会显示
+  现场已无待巡查事项。
+- 突发事件用「接续办理」把带复燃回执的事件恢复到处置中，只追加接续历史。
+- 前端在「防火监测」页（`scope=fire`）与「突发事件」页（`scope=incident`）
+  都嵌入 `FireWorkflowPanel.vue`，分别提供「核对并结案」和「接续办理」入口。
+
+相关测试：`backend/tests/test_fire_workflow_service.py` 与
+`test_fire_workflow_api.py`（临时火区隔离，不污染北坡种子场景）。
